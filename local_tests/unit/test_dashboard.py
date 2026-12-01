@@ -20,9 +20,8 @@ PROJECT = Path(__file__).resolve().parents[2]
 
 class FakeTelemetry:
     def __init__(self):
-        self.value = {'kind': 'rby1', 'ok': True, 'address': '192.168.30.1:50051', 'emo_pressed': [],
-                      'power': True, 'manager': 'Enabled', 'control': 'Idle', 'stale': [],
-                      'joints': {'head': [0.0, 0.0]}, 'battery': {'level_percent': 90}}
+        self.value = {'kind': 'wuji', 'ok': True, 'session': 'demo', 'age_s': 0.1, 'enabled': True,
+                      'joints': {'index': [0.0, 0.0, 0.0, 0.0]}}
 
     def snapshot(self):
         return dict(self.value)
@@ -37,7 +36,7 @@ def telemetry():
 def dashboard(artifact_root, telemetry):
     # A launcher stand-in that just sleeps, so launches never start a model or a robot service.
     sleeper = [sys.executable, '-c', 'import sys, time; time.sleep(60)']
-    sessions = Sessions(project=PROJECT, launcher=sleeper, robot='rby1', telemetry=telemetry)
+    sessions = Sessions(project=PROJECT, launcher=sleeper, robot='wuji', telemetry=telemetry)
     server, token = make_server('127.0.0.1', 0, sessions=sessions, token='test-token')
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -172,7 +171,7 @@ def test_resume_needs_a_previous_launch(dashboard):
 def test_robot_panel_shows_registered_telemetry(dashboard, telemetry):
     base, token, sessions = dashboard
     status, value = call(base, '/api/robot')
-    assert status == 200 and value['kind'] == 'rby1' and value['ok'] is True
+    assert status == 200 and value['kind'] == 'wuji' and value['ok'] is True
 
     def broken():
         raise RuntimeError('grpc down')
@@ -206,54 +205,35 @@ def test_frames_and_activity(dashboard):
     transcript.write_text('\n'.join(json.dumps(e) for e in [
         {'type': 'assistant', 'timestamp': 't1', 'message': {'content': [
             {'type': 'text', 'text': 'Looking at the scene.'},
-            {'type': 'tool_use', 'name': 'mcp__robot__rby1_observe', 'input': {}}]}},
+            {'type': 'tool_use', 'name': 'mcp__robot__wuji_observe', 'input': {}}]}},
         {'type': 'user', 'timestamp': 't2', 'message': {'content': [
             {'type': 'tool_result', 'content': [{'type': 'text', 'text': '{"frame_id": "x"}'}, {'type': 'image'}]}]}},
     ]) + '\n')
-    (root/'mcp.jsonl').write_text(json.dumps({'time': 1.0, 'event': 'mcp_request', 'tool': 'rby1_observe',
+    (root/'mcp.jsonl').write_text(json.dumps({'time': 1.0, 'event': 'mcp_request', 'tool': 'wuji_observe',
                                               'call_id': 'c', 'arguments': {}}) + '\n')
     status, value = call(base, f'/api/session/{session_id}/activity')
     kinds = [e['kind'] for e in value['transcript']]
     assert kinds == ['assistant', 'tool_call', 'tool_result']
-    assert value['transcript'][1]['name'] == 'mcp__robot__rby1_observe'
+    assert value['transcript'][1]['name'] == 'mcp__robot__wuji_observe'
     assert '[image]' in value['transcript'][2]['text']
-    assert value['mcp'][0]['tool'] == 'rby1_observe'
+    assert value['mcp'][0]['tool'] == 'wuji_observe'
     assert call(base, '/api/session/nope/activity')[0] == 404
 
 
-def test_rby1_telemetry_snapshot_flags_emo_stale_state_and_faults():
-    from datetime import timedelta
-    from types import SimpleNamespace as NS
-    from services.rby1.telemetry import Telemetry
-
-    def enum(name):
-        return NS(name=name)
-    ages = [0.01] * 22 + [2.0, 2.0]  # the head stopped reporting
-    state = NS(joint_states=[NS(time_since_last_update=timedelta(seconds=a)) for a in ages], position=[0.0] * 24,
-               emo_states=[NS(state=enum('Released')), NS(state=enum('Pressed'))],
-               battery_state=NS(level_percent=81.5, voltage=50.2),
-               ft_sensor_right=NS(force=[0.0, 0.0, 1.0]), ft_sensor_left=NS(force=[0.0, 0.0, 2.0]))
-    commanded = []
-
-    class Robot:
-        def get_state(self):
-            return state
-
-        def get_control_manager_state(self):
-            return NS(state=enum('Enabled'), control_state=enum('Idle'))
-
-        def is_power_on(self, pattern):
-            return True
-
-        def __getattr__(self, name):  # any other call (a command) fails the test
-            commanded.append(name)
-            raise AssertionError(f'telemetry called {name}')
-
-    class Kin:
-        def frames(self, names, q):
-            import numpy as np
-            return {n: np.eye(4) for n in names}
-    value = Telemetry(robot=Robot(), kinematics=Kin()).snapshot()
-    assert value['kind'] == 'rby1' and value['ok'] is False and commanded == []
-    assert value['stale'] == ['head'] and value['emo_pressed'] == [1] and value['battery']['level_percent'] == 81.5
-    assert value['end_effectors'] == {'right': [0.0, 0.0, 0.0], 'left': [0.0, 0.0, 0.0]}
+def test_wuji_telemetry_reads_the_session_recording_and_flags_stale_state(tmp_path):
+    import time
+    from services.stream import minute_name
+    from services.wuji.telemetry import Telemetry
+    assert Telemetry(root=tmp_path).snapshot()['ok'] is False          # no session recorded yet
+    folder = tmp_path/'sessions'/'s1'/'stream'/'robot'
+    folder.mkdir(parents=True)
+    now = time.time()
+    record = {'t_ms': int(now * 1000), 'joints': [0.1] * 20, 'effort_a': [0.0] * 20, 'setpoint': [0.1] * 20}
+    (folder/f'{minute_name(now)}.jsonl').write_text(json.dumps(record) + '\n')
+    value = Telemetry(root=tmp_path).snapshot()
+    assert value['kind'] == 'wuji' and value['ok'] is True and value['enabled'] is True
+    assert value['joints']['pinky'] == [0.1] * 4 and value['motion']['armed'] is False
+    old = {**record, 't_ms': int((now - 30) * 1000)}
+    (folder/f'{minute_name(now)}.jsonl').write_text(json.dumps(old) + '\n')
+    stale = Telemetry(root=tmp_path).snapshot()
+    assert stale['ok'] is False and 'old' in stale['error']

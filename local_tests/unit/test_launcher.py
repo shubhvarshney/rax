@@ -57,8 +57,8 @@ def test_settings_confine_tools_to_the_workspace_and_sandbox_bash(deployed):
         assert str(protected) in denied
         assert f'Read(/{protected})' in permissions['deny']
     assert sandbox['network'] == {'allowAllUnixSockets': True, 'allowLocalBinding': False, 'allowedDomains': ['*'],
-                                  'deniedDomains': ['192.168.30.1']}  # the RB-Y1 controller's unauthenticated gRPC
-    assert 'WebFetch(domain:192.168.30.1)' in permissions['deny']
+                                  'deniedDomains': ['192.168.1.110', '192.168.1.111']}  # the Wuji Hand 2 factory addresses
+    assert 'WebFetch(domain:192.168.1.110)' in permissions['deny']
     for hidden in ('/run/docker.sock', '/var/run/docker.sock', f'/run/user/{launcher.UID}'):
         assert hidden in denied  # Unix sockets that would bypass the robot service.
     assert settings['env']['RAX_MCP_SOCKET'] == str(d['socket'])
@@ -92,18 +92,19 @@ def test_unsafe_defaults_are_reported(tmp_path, monkeypatch, capsys):
 
 
 def test_the_configured_controller_address_is_denied_too(tmp_path):
-    """The factory controller address is always refused; a configured `address` adds its host."""
+    """The hand's factory addresses are always refused; a configured `address` adds its host."""
     config = configuration(tmp_path)
-    assert launcher.denied_hosts(config) == ['192.168.30.1']
-    moved = configuration(tmp_path, backend_options={'address': '10.0.0.7:50051'})
+    assert launcher.denied_hosts(config) == ['192.168.1.110', '192.168.1.111']
+    moved = configuration(tmp_path, backend_options={'address': '10.0.0.7'})
     settings = launcher.settings(moved, moved.root/'agent-workspace', tmp_path/'robot.sock')
-    assert settings['sandbox']['network']['deniedDomains'] == ['192.168.30.1', '10.0.0.7']
+    assert settings['sandbox']['network']['deniedDomains'] == ['192.168.1.110', '192.168.1.111', '10.0.0.7']
     assert 'WebFetch(domain:10.0.0.7)' in settings['permissions']['deny']
-    assert launcher.denied_hosts(configuration(tmp_path, backend_options={'address': '192.168.30.1:50051'})) \
-        == ['192.168.30.1']
+    assert launcher.denied_hosts(configuration(tmp_path, backend_options={'address': '192.168.1.110'})) \
+        == ['192.168.1.110', '192.168.1.111']
 
 
-def test_agent_python_comes_from_the_session_configuration(tmp_path):
+def test_agent_python_comes_from_the_session_configuration(tmp_path, monkeypatch):
+    monkeypatch.delenv('RAX_AGENT_PYTHON', raising=False)
     default = configuration(tmp_path/'a')
     assert launcher.agent_python(default) == Path(launcher.sys.executable).parent
     chosen = configuration(tmp_path/'b', agent_python='/opt/agent-venv/bin/python')

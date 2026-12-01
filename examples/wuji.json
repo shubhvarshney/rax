@@ -1,0 +1,10 @@
+{
+  "address": "192.168.1.110",
+  "cameras": [
+    {"name": "front", "device": "/dev/video4"},
+    {"name": "side", "device": "/dev/video10"}
+  ],
+  "effort_limit_a": 0.5,
+  "kp": 3.0,
+  "kd": 0.05
+}

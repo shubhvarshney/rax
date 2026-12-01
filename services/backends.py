@@ -21,14 +21,14 @@ from importlib import import_module
 
 # registry key -> "module:Class"; the module is imported only when selected.
 BACKENDS = {
-    'rby1': 'services.rby1.backend:Rby1Backend',
+    'wuji': 'services.wuji.backend:WujiBackend',
     'mock': 'services.mock_backend:MockBackend',
 }
 
 
 # registry key -> "module:Class" of the dashboard telemetry; robots without one show no live state.
 TELEMETRY = {
-    'rby1': 'services.rby1.telemetry:Telemetry',
+    'wuji': 'services.wuji.telemetry:Telemetry',
 }
 
 

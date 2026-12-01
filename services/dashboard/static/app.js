@@ -133,32 +133,7 @@ async function act(action) {
   refresh();
 }
 
-function renderRby1(value) {
-  const table = (rows) => el('table', { class: 'kv' }, rows.map(([k, v]) => el('tr', {}, el('td', {}, k), el('td', {}, v))));
-  const bad = (text) => el('span', { style: 'color:var(--bad)' }, text);
-  if (value.error) {
-    $('robot-badge').textContent = 'TELEMETRY DOWN'; $('robot-badge').className = 'badge bad';
-    $('robot').replaceChildren(table([['controller', value.address || ''], ['error', bad(value.error)]])); return;
-  }
-  const pressed = value.emo_pressed.length ? `EMO PRESSED (${value.emo_pressed.join(', ')})` : '';
-  const fault = value.manager.endsWith('Fault') ? `CONTROL ${value.manager.toUpperCase()}` : '';
-  $('robot-badge').textContent = value.ok ? 'robot ok' : (pressed || fault || (value.stale.length ? 'STALE STATE' : 'NOT OK'));
-  $('robot-badge').className = value.ok ? 'badge ok' : 'badge bad';
-  const rows = [['controller', value.address], ['EMO', pressed ? bad(pressed) : 'all released'],
-    ['power', value.power ? 'on' : 'off'], ['control manager', fault ? bad(value.manager) : `${value.manager} · ${value.control}`]];
-  const b = value.battery;
-  rows.push(['battery', b ? `${b.level_percent}% · ${Number(b.voltage).toFixed(1)} V` : bad('no data')]);
-  for (const [name, q] of Object.entries(value.joints || {})) {
-    rows.push([name + (value.stale.includes(name) ? ' (STALE)' : ''), q.map((v) => v.toFixed(3)).join(', ')]);
-  }
-  for (const [side, f] of Object.entries(value.wrist_force_n || {})) rows.push([`${side} wrist force (N)`, f.map((v) => v.toFixed(1)).join(', ')]);
-  const ee = value.end_effectors;
-  if (ee && !ee.error) for (const [side, p] of Object.entries(ee)) rows.push([`${side} hand (m)`, p.map((v) => v.toFixed(3)).join(', ')]);
-  $('robot').replaceChildren(table(rows));
-}
-
 function renderRobot(value) {
-  if (value.kind === 'rby1') return renderRby1(value);
   $('robot-badge').textContent = value.ok ? 'robot ok' : 'NO TELEMETRY'; $('robot-badge').className = value.ok ? 'badge ok' : 'badge bad';
   $('robot').replaceChildren(el('pre', {}, JSON.stringify(value, null, 1)));
 }

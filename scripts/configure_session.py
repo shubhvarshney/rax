@@ -1,6 +1,6 @@
 """Write a new session configuration under the artifact root; starts nothing.
 
-    python scripts/configure_session.py --task stack_cups --task-file task.md [--robot rby1]
+    python scripts/configure_session.py --task stack_cups --task-file task.md [--robot wuji]
     bash scripts/start_agent.sh --config <printed path>
 """
 import argparse
@@ -20,10 +20,10 @@ def main():
     parser.add_argument('--task', required=True, help='Short task id, e.g. stack_cups')
     parser.add_argument('--task-file', type=Path, help='Markdown task description (TASK.md body)')
     parser.add_argument('--task-text', help='Task description text, instead of --task-file')
-    parser.add_argument('--robot', default='rby1')
+    parser.add_argument('--robot', default='wuji')
     parser.add_argument('--backend-options', type=Path, help='JSON file of backend settings')
     parser.add_argument('--agent-python', help="Python for the agent's own scripts (a venv without robot SDKs)")
-    parser.add_argument('--observation-profile', choices=PROFILES, default='rgbd')
+    parser.add_argument('--observation-profile', choices=PROFILES, help='rgbd or rgb-only (default: rgb-only for wuji, which has no depth yet; else rgbd)')
     parser.add_argument('--agent-provider', choices=PROVIDERS, default='claude-login')
     parser.add_argument('--agent-effort', choices=AGENT_EFFORTS, default='xhigh')
     parser.add_argument('--agent-model')
@@ -34,6 +34,8 @@ def main():
     args = parser.parse_args()
     if args.task_file and args.task_text:
         parser.error('use --task-file or --task-text, not both')
+    if args.observation_profile is None:
+        args.observation_profile = 'rgb-only' if args.robot == 'wuji' else 'rgbd'
     description = args.task_file.read_text() if args.task_file else (args.task_text or '')
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     root = artifact_root()/'sessions'/f'{stamp}_{args.task}_{secrets.token_hex(3)}'

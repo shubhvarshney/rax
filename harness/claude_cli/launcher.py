@@ -72,7 +72,7 @@ HIDDEN_SOCKETS = (Path('/run/docker.sock'), Path('/var/run/docker.sock'), Path('
 # vendor SDK could command the robot past the backend. The proxy matches the literal host
 # (no CIDR ranges), so every address that reaches a controller must be listed: the factory
 # address here, plus the host of the session's `address` backend option (denied_hosts).
-DENIED_HOSTS = ('192.168.30.1',)
+DENIED_HOSTS = ('192.168.1.110', '192.168.1.111')
 MAX_USAGE_WAITS = 10
 # OpenRouter key for gemini_generate, read only by the host robot service (never the agent).
 DEFAULT_GEMINI_KEY = Path.home()/'.config/rax/openrouter.key'

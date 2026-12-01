@@ -15,13 +15,13 @@ skill, and an absent layer is skipped:
 | `task/` | `manual-robot-control`, `experience-memory` |
 | `perception/common/` | `live-stream` |
 | `perception/<mode>/` | perception for one observation mode, any robot (none yet) |
-| `perception/<mode>-<robot>/` | `object-localization` for that mode and robot (`depth-rby1`) |
+| `perception/<mode>-<robot>/` | `object-localization` for that mode and robot (`rgb-only-wuji`) |
 | `control/common/` | control for any robot (none yet) |
-| `control/<robot>/` | the robot's `robot-interface` and motion skills (`rby1`) |
+| `control/<robot>/` | the robot's `robot-interface` and motion skills (`wuji`) |
 | `auto-research/` | `gemini` |
 
 `<mode>` is `depth` or `rgb-only` (from the observation profile) and `<robot>` is the
-backend key (`rby1`, or `mock` in tests). Agents see one flat `.agents/skills/` with stable, robot-neutral
+backend key (`wuji`, or `mock` in tests). Agents see one flat `.agents/skills/` with stable, robot-neutral
 names, so task skills link to `robot-interface` or `object-localization` without
 branching on the robot or the observation mode.
 

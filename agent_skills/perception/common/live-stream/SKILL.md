@@ -45,7 +45,12 @@ Older data is deleted as time goes by; copy what you need to keep into `output/`
 - In controllers, use `from api import stream` to check that the scene is quiet before
   committing to a motion, and to keep evidence frames of each step.
 
+{% if robot.pixel %}
 Metric geometry still comes from `{{ robot.observe }}` frames and
 `{{ robot.pixel }}` ([object-localization](../object-localization/SKILL.md)); the stream is
-for timing, change and review. Look at a few selected frames or sheets, never whole
-minutes of images.
+for timing, change and review.
+{% else %}
+Positions still come from fresh `{{ robot.observe }}` frames
+([object-localization](../object-localization/SKILL.md)); the stream is for timing, change
+and review.
+{% endif %}
